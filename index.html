@@ -374,7 +374,7 @@ if(SR){$('voice').hidden=false;let sr=null;$('voice').onclick=()=>{if(sr)return 
   sr.onresult=e=>{const r=e.results[e.results.length-1];$('q').value=r[0].transcript;if(r.isFinal)$('add').requestSubmit()};
   sr.onerror=e=>{if(e.error!=='no-speech'&&e.error!=='aborted')say('ใช้เสียงค้นหาไม่ได้ในเครื่องนี้ พิมพ์ชื่อเพลงแทนได้')};
   sr.onend=()=>{sr=null;$('voice').classList.remove('on');$('voice').textContent='พูดชื่อเพลง'};try{sr.start()}catch{sr.onend()}}}
-$('setk').onclick=()=>{$('key').value=st.key||'';$('kd').showModal()};$('kclose').onclick=()=>$('kd').close();$('ksave').onclick=()=>{st.key=$('key').value.trim();save();$('kd').close();search(query,cat)};
+$('setk').onclick=()=>{$('key').value=st.key||'';$('kd').showModal()};const hk=()=>{if(location.hash==='#key'){if(!$('kd').open)$('setk').click();history.replaceState(null,'',location.pathname)}};window.addEventListener('hashchange',hk);hk();$('kclose').onclick=()=>$('kd').close();$('ksave').onclick=()=>{st.key=$('key').value.trim();save();$('kd').close();search(query,cat)};
 // ---------- เนื้อร้อง ----------
 let ed;const edit=s=>{ed=s;$('lt').value=s.lrc?s.lrc.map(l=>`[${String(Math.floor(l.t/60)).padStart(2,'0')}:${(l.t%60).toFixed(2).padStart(5,'0')}]${l.x}`).join('\n'):s.raw||'';$('led').showModal()};
 const keep=()=>{const v=$('lt').value.trim(),l=parseLrc(v);ed.lrc=l.length?l:null;ed.raw=l.length?'':v;save()};
