@@ -49,6 +49,8 @@ main{display:grid;grid-template-columns:minmax(0,1fr) 370px;gap:24px;padding:0 m
 #tap{padding:16px;text-align:center;background:var(--aqua);color:#0c2f2a}#tap p{margin:0 0 10px;font-size:22px;font-weight:700}
 #tap button{background:#0c2f2a;color:#fff;margin:3px}#tapb{font-size:20px;min-height:64px;padding-inline:32px}
 #msg{margin:12px 0 0;padding:12px 16px;border-radius:10px;background:#ffd9cf;color:#4a0a14}
+#mt{display:flex;flex-wrap:wrap;gap:10px 16px;align-items:center;margin-top:14px}#mt>div{flex:1 1 220px}#mtl{margin-top:8px}
+.cinema #mt{display:none}
 #mix{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:12px 26px;margin-top:20px;align-items:end}
 #mix h2{grid-column:1/-1;font-size:22px}#mix label{display:block}#mix .ck{display:flex;gap:10px;align-items:center;min-height:46px}
 .note{color:var(--soft);font-size:14px;margin:6px 0 0}
@@ -106,6 +108,7 @@ textarea{min-height:220px;resize:vertical}
  <div id="tap" hidden><p id="tapt"></p><button id="tapb">แตะเมื่อเริ่มร้องท่อนนี้</button><br><button id="tapu">ย้อนหนึ่งท่อน</button> <button id="tapx">เลิกจับเวลา</button></div>
  <div id="bar"><button class="go" id="play">เริ่มร้อง</button><button id="fin" disabled>จบเพลง ดูคะแนน</button><span id="now">ยังไม่ได้เลือกเพลง</span><button id="cin">เต็มจอ</button></div>
 </div>
+<div id="mt"><button class="go" id="mtb">เปิดไมค์และทดสอบเสียง</button><div><div id="mtt" role="status">แตะปุ่มนี้ครั้งเดียว แล้วกด "อนุญาต" เมื่อเครื่องถาม</div><div class="tr" id="mtl" hidden><i style="width:0"></i></div></div></div>
 <div id="msg" role="status" hidden></div>
 <div id="mix"><h2>ไมค์และเสียง</h2>
  <label for="via">ฟังเพลงผ่าน<select id="via"><option value="hp">หูฟัง</option><option value="sp">ลำโพง</option></select></label>
@@ -246,8 +249,18 @@ async function mic(){
   stream?.getTracks().forEach(t=>t.stop());src?.disconnect();stream=null;
   if(!navigator.mediaDevices){say('หน้านี้ใช้ไมค์ไม่ได้ ต้องเปิดผ่านเว็บที่ขึ้นต้นด้วย https หรือเปิดด้วยไฟล์ start-karaoke');return false}
   try{stream=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:st.via==='sp',noiseSuppression:false,autoGainControl:false}})}
-  catch(e){say(e.name==='NotFoundError'?'ไม่พบไมค์ ร้องได้ตามปกติแต่จะไม่มีคะแนน เสียบไมค์แล้วกดเริ่มร้องใหม่':'ยังไม่ได้อนุญาตให้ใช้ไมค์ ร้องได้แต่จะไม่มีคะแนน กดอนุญาตไมค์ที่แถบที่อยู่เว็บแล้วลองใหม่');return false}
+  catch(e){say(e.name==='NotFoundError'?'ไม่พบไมค์ ร้องได้ตามปกติแต่จะไม่มีคะแนน เสียบไมค์แล้วกดเริ่มร้องใหม่':'ยังไม่ได้อนุญาตให้ใช้ไมค์ ร้องได้แต่จะไม่มีคะแนน แตะปุ่ม "เปิดไมค์และทดสอบเสียง"');return false}
   stream.via=st.via;src=ac.createMediaStreamSource(stream);const hp=ac.createBiquadFilter();hp.type='highpass';hp.frequency.value=80;src.connect(hp);hp.connect(an);hp.connect(gMic);return true}
+const howto=()=>/Android/i.test(navigator.userAgent)?'ไมค์ถูกปิดอยู่ แตะรูปหน้าชื่อเว็บด้านบน เลือก "สิทธิ์" หรือ Permissions แล้วเปิดไมโครโฟน จากนั้นแตะปุ่มนี้อีกครั้ง':/iPhone|iPad/i.test(navigator.userAgent)?'ไมค์ถูกปิดอยู่ แตะปุ่มข้างชื่อเว็บ เลือกการตั้งค่าเว็บไซต์ แล้วอนุญาตไมโครโฟน จากนั้นแตะปุ่มนี้อีกครั้ง':'ไมค์ถูกปิดอยู่ คลิกรูปหน้าชื่อเว็บด้านบน แล้วเปิดไมโครโฟน จากนั้นกดปุ่มนี้อีกครั้ง';
+let testing=false;async function micTest(){
+  if(testing)return;testing=true;const T=$('mtt'),L=$('mtl'),b=$('mtb');b.disabled=true;T.textContent='ถ้าเครื่องถาม ให้กด "อนุญาต"';const was=$('msg').textContent;
+  const ok=await mic();
+  if(!ok){const none=/ไม่พบไมค์/.test($('msg').textContent);say(was);T.textContent=none?'ไม่พบไมค์ในเครื่องนี้ เสียบไมค์หรือหูฟังที่มีไมค์ แล้วกดอีกครั้ง':howto()}
+  else{say('');if(!mode)gMic.gain.value=0;L.hidden=false;T.textContent='ลองร้องหรือพูดใส่ไมค์';let hi=0;const e=performance.now()+7000;
+    while(performance.now()<e&&stream){an.getFloatTimeDomainData(buf);let r=0;for(const x of buf)r+=x*x;r=Math.sqrt(r/buf.length);hi=Math.max(hi,r);L.firstChild.style.width=clamp((20*Math.log10(r+1e-5)+60)/50*100,0,100)+'%';if(hi>.02)T.textContent='ได้ยินเสียงคุณแล้ว';await new Promise(q=>setTimeout(q,60))}
+    L.hidden=true;mix();if(!mode)stopMic();
+    T.textContent=hi>.02?'ไมค์พร้อมใช้ เลือกเพลงแล้วร้องได้เลย':hi>.003?'ไมค์ใช้ได้แต่เสียงเบา ขยับไมค์ให้ใกล้ปากขึ้น':'เปิดไมค์แล้วแต่ไม่ได้ยินเสียง ตรวจว่าเสียบแน่นและไม่ได้ปิดเสียงไมค์';b.textContent='ทดสอบไมค์อีกครั้ง'}
+  b.disabled=false;testing=false}
 const stopMic=()=>{stream?.getTracks().forEach(t=>t.stop());src?.disconnect();stream=src=null};
 function clap(k){if(!ac)return;const n=ac.sampleRate*3|0,b=ac.createBuffer(2,n,ac.sampleRate);
   for(let c=0;c<2;c++){const a=b.getChannelData(c);for(let i=0;i<k*7;i++){const s=Math.random()**1.5*n*.9|0,v=(.1+Math.random()*.2)*(1-s/n);for(let j=0;j<900&&s+j<n;j++)a[s+j]+=(Math.random()*2-1)*v*Math.exp(-j/170)}}
@@ -407,6 +420,7 @@ $('spots').onclick=async e=>{const b=e.target.closest('button');if(!b||!song)ret
 for(const k of['who','via','vmic','echo','vsong']){$(k).value=st[k];$(k).addEventListener(k==='via'?'change':'input',()=>{st[k]=/^v?(mic|echo|song)$/.test(k)?+$(k).value:$(k).value;
   if(k==='via'){st.mon=$('mon').checked=st.via==='hp';if(stream)mic()}if(k==='vsong'&&ready)pl.setVolume(st.vsong);mix();save()})}
 $('mon').checked=st.mon;$('mon').onchange=()=>{st.mon=$('mon').checked;mix();save()};$('rate').onchange=()=>{if(ready)pl.setPlaybackRate(+$('rate').value)};
+$('mtb').onclick=micTest;navigator.permissions?.query({name:'microphone'}).then(p=>{if(p.state==='granted'){$('mtt').textContent='อนุญาตไมค์ไว้แล้ว ร้องได้เลย';$('mtb').textContent='ทดสอบไมค์'}else if(p.state==='denied')$('mtt').textContent=howto()}).catch(()=>{});
 list();ui();search(CAT[0][1],0);
 if(location.protocol==='file:')say('ให้เปิดโปรแกรมด้วยไฟล์ start-karaoke เพราะยูทูบไม่เล่นเมื่อเปิดไฟล์นี้ตรงๆ');
 }
