@@ -5,6 +5,7 @@
 <meta name="referrer" content="strict-origin-when-cross-origin">
 <meta name="theme-color" content="#2a0716">
 <title>เวทีเสียงทอง by ปัณณธร</title>
+<link rel="manifest" href="manifest.webmanifest"><link rel="icon" href="icon-192.png"><link rel="apple-touch-icon" href="icon-192.png">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Anuphan:wght@400;500;600;700&family=Chonburi&display=swap">
 <style>
 :root{color-scheme:dark;--bg:#2a0716;--panel:#3d0c21;--line:#6b2140;--velvet:#a3153f;--ink:#fff1e6;--soft:#e3b9bd;--aqua:#4be3c8;--coral:#ff8a75}
@@ -94,7 +95,7 @@ textarea{min-height:220px;resize:vertical}
 @media(prefers-reduced-motion:reduce){*{transition:none!important}}
 </style></head><body>
 <header><h1>เวทีเสียงทอง <small>by ปัณณธร</small></h1>
-<label for="who">ผู้ร้อง <input type="text" id="who" maxlength="30" placeholder="ใส่ชื่อ" autocomplete="off"></label></header>
+<label for="who">ผู้ร้อง <input type="text" id="who" maxlength="30" placeholder="ใส่ชื่อ" autocomplete="off"></label><button id="inst" hidden>ติดตั้งเป็นแอป</button></header>
 <main><section>
 <div id="stage">
  <div id="screen"><div id="ythost"></div>
@@ -420,6 +421,12 @@ $('spots').onclick=async e=>{const b=e.target.closest('button');if(!b||!song)ret
 for(const k of['who','via','vmic','echo','vsong']){$(k).value=st[k];$(k).addEventListener(k==='via'?'change':'input',()=>{st[k]=/^v?(mic|echo|song)$/.test(k)?+$(k).value:$(k).value;
   if(k==='via'){st.mon=$('mon').checked=st.via==='hp';if(stream)mic()}if(k==='vsong'&&ready)pl.setVolume(st.vsong);mix();save()})}
 $('mon').checked=st.mon;$('mon').onchange=()=>{st.mon=$('mon').checked;mix();save()};$('rate').onchange=()=>{if(ready)pl.setPlaybackRate(+$('rate').value)};
+let ip=null;const inst=$('inst'),app=matchMedia('(display-mode:standalone),(display-mode:fullscreen)').matches||navigator.standalone;
+inst.hidden=!!app||!location.protocol.startsWith('https');
+window.addEventListener('beforeinstallprompt',e=>{e.preventDefault();ip=e;inst.hidden=false;inst.classList.add('go')});
+window.addEventListener('appinstalled',()=>{inst.hidden=true;say('ติดตั้งแล้ว เปิดครั้งต่อไปจากไอคอน "เวทีเสียงทอง" ได้เลย')});
+inst.onclick=async()=>{if(ip){const e=ip;ip=null;await e.prompt();return}
+  say(/iPhone|iPad/i.test(navigator.userAgent)?'กดปุ่มแชร์ แล้วเลือก "เพิ่มไปยังหน้าจอโฮม"':/Android/i.test(navigator.userAgent)?'กดจุดสามจุดมุมขวาบนของ Chrome แล้วเลือก "เพิ่มลงในหน้าจอหลัก"':'ถ้ายังไม่ได้ติดตั้ง ให้เปิดหน้านี้ใน Chrome กดจุดสามจุดมุมขวาบน เลือก "แคสต์ บันทึก และแชร์" แล้วเลือก "ติดตั้งหน้าเว็บเป็นแอป"')};
 $('mtb').onclick=micTest;navigator.permissions?.query({name:'microphone'}).then(p=>{if(p.state==='granted'){$('mtt').textContent='อนุญาตไมค์ไว้แล้ว ร้องได้เลย';$('mtb').textContent='ทดสอบไมค์'}else if(p.state==='denied')$('mtt').textContent=howto()}).catch(()=>{});
 list();ui();search(CAT[0][1],0);
 if(location.protocol==='file:')say('ให้เปิดโปรแกรมด้วยไฟล์ start-karaoke เพราะยูทูบไม่เล่นเมื่อเปิดไฟล์นี้ตรงๆ');
