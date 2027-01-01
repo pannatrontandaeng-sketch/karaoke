@@ -137,7 +137,7 @@ textarea{min-height:220px;resize:vertical}
 <dialog id="kd" aria-labelledby="kdh"><div class="in"><h2 id="kdh">เปิดค้นหาทุกเพลงในยูทูบ</h2>
 <p>ใส่รหัสจากกูเกิลครั้งเดียว แล้วผลค้นหาจะขึ้นในโปรแกรมนี้ แตะเพลงแล้วร้องได้เลย ใช้ฟรี พิมพ์ค้นหาได้วันละประมาณ 100 ครั้ง ส่วนการเปิดดูตามแนวเพลงดูได้วันละหลายพันเพลง เพลงที่เคยค้นแล้วไม่นับซ้ำ</p>
 <ol><li>เข้า <a href="https://console.cloud.google.com/projectcreate" target="_blank" rel="noopener">Google Cloud</a> ด้วยบัญชีกูเกิล แล้วสร้างโปรเจกต์ใหม่</li><li>เปิดหน้า <a href="https://console.cloud.google.com/apis/library/youtube.googleapis.com" target="_blank" rel="noopener">YouTube Data API v3</a> แล้วกด Enable</li><li>เปิดหน้า <a href="https://console.cloud.google.com/apis/credentials" target="_blank" rel="noopener">Credentials</a> กด Create credentials แล้วเลือก API key</li><li>คัดลอกรหัสมาวางด้านล่าง</li></ol>
-<label for="key">รหัส API key</label><input type="text" id="key" autocomplete="off" spellcheck="false"><p class="note">รหัสเก็บไว้ในเครื่องนี้เท่านั้น ไม่ควรส่งให้คนอื่น</p>
+<label for="key">รหัส API key</label><input type="text" id="key" autocomplete="off" spellcheck="false"><p id="kmsg" role="status" style="color:var(--coral)" hidden></p><p class="note">รหัสเก็บไว้ในเครื่องนี้เท่านั้น ไม่ควรส่งให้คนอื่น</p>
 <div class="end"><button class="go" id="ksave">บันทึกและลองค้นหา</button><button class="plain" id="kclose">ปิด</button></div></div></dialog>
 <dialog id="led" aria-labelledby="ledh"><div class="in"><h2 id="ledh">เนื้อร้องวิ่งตามเพลง</h2>
 <p class="note">วิดีโอคาราโอเกะส่วนใหญ่มีเนื้อร้องอยู่แล้ว ส่วนนี้ไว้ใช้กับเพลงที่ไม่มี หรือเมื่อต้องการคะแนนจังหวะ ใส่หนึ่งท่อนต่อหนึ่งบรรทัด หรือวางไฟล์แบบ LRC ที่มีเวลากำกับก็ได้</p>
@@ -327,6 +327,11 @@ let cat=0,query='',page='',items=[],busy=0,away=false;
 // ผลจากยูทูบ จำไว้ 29 วัน จะได้ไม่เปลืองโควตาค้นหา
 let cache={};try{cache=JSON.parse(localStorage.getItem('karaoke-cache')||'{}')}catch{}
 const dec=t=>new DOMParser().parseFromString(t||'','text/html').documentElement.textContent;
+function why(e){const t=JSON.stringify(e||'');
+  return/API_KEY_INVALID|keyInvalid|API key not valid|API key expired/i.test(t)?'กูเกิลไม่รู้จักรหัสนี้ รหัสที่วางอาจไม่ครบหรือไม่ใช่รหัส API key กดตั้งค่าการค้นหา แล้วคัดลอกด้วยปุ่ม Copy key มาวางใหม่':
+  /REFERRER|referer/i.test(t)?'รหัสถูกต้อง แต่ใช้ได้เฉพาะบนเว็บ pannatrontandaeng-sketch.github.io ให้เปิดโปรแกรมจากเว็บหรือแอปที่ติดตั้ง':
+  /SERVICE_DISABLED|accessNotConfigured|API_KEY_SERVICE_BLOCKED|has not been used/i.test(t)?'รหัสถูกต้อง แต่ระบบค้นหายูทูบยังไม่พร้อม รอ 5 นาทีแล้วลองใหม่':
+  'กูเกิลตอบกลับว่า: '+(e?.message||'ไม่ทราบสาเหตุ').replace(/<[^>]*>/g,'')+' (รหัสข้อผิดพลาด '+(e?.code||'-')+')'}
 async function yapi(path,q){const k=path+'?'+new URLSearchParams(q),c=cache[k];if(c&&Date.now()-c.d<29*864e5)return c;
   const r=await fetch('https://www.googleapis.com/youtube/v3/'+k+'&key='+encodeURIComponent(st.key)),j=await r.json();if(!r.ok)throw j.error;
   const o={d:Date.now(),next:j.nextPageToken||'',items:(j.items||[]).filter(x=>x.status?.embeddable!==false).map(x=>({id:x.id?.videoId||x.id?.playlistId||x.snippet?.resourceId?.videoId||x.id,title:dec(x.snippet?.title),by:dec(x.snippet?.channelTitle)}))};
@@ -361,7 +366,7 @@ async function search(v,c,next){
     else{const j=await yapi('search',{part:'snippet',type:'video',videoEmbeddable:'true',maxResults:50,regionCode:'TH',q:kq(v),...(next?{pageToken:next}:{})});got={a:j.items,next:j.next}}
     if(my!==busy)return;page=got.next;const seen=new Set(items.map(x=>x.id));items.push(...got.a.filter(x=>x.id&&!seen.has(x.id)&&seen.add(x.id)));
     found();$('more').hidden=!page;$('fnote').textContent=items.length?'':'ไม่พบเพลงนี้ ลองพิมพ์ชื่อนักร้องด้วย'}
-  catch(e){if(my!==busy)return;const w=e?.errors?.[0]?.reason||'';$('fnote').textContent=/quota|rateLimit/i.test(w+e?.message)?'วันนี้ใช้ครบจำนวนแล้ว พรุ่งนี้ใช้ได้ใหม่ ระหว่างนี้เลือกจากแนวเพลงที่เคยเปิด หรือกด "หาเพิ่มในยูทูบ" ได้':e?.code?'รหัสค้นหาใช้ไม่ได้ ตรวจในหน้า "ตั้งค่าการค้นหา" ว่าคัดลอกครบ และเปิด YouTube Data API แล้ว':'ต่ออินเทอร์เน็ตไม่ได้ ลองใหม่อีกครั้ง'}}
+  catch(e){if(my!==busy)return;const w=e?.errors?.[0]?.reason||'';$('fnote').textContent=/quota|rateLimit/i.test(w+e?.message)?'วันนี้ใช้ครบจำนวนแล้ว พรุ่งนี้ใช้ได้ใหม่ ระหว่างนี้เลือกจากแนวเพลงที่เคยเปิด หรือกด "หาเพิ่มในยูทูบ" ได้':e?.code?why(e):'ต่ออินเทอร์เน็ตไม่ได้ ลองใหม่อีกครั้ง'}}
 $('cats').innerHTML=CAT.map(c=>`<button>${c[0]}</button>`).join('');$('cats').onclick=e=>{const b=e.target.closest('button');if(!b)return;const i=[...$('cats').children].indexOf(b);$('q').value='';search(CAT[i][1],i)};
 $('more').onclick=()=>search(query,cat,page);
 $('yts').onclick=()=>{away=true;window.open('https://www.youtube.com/results?search_query='+encodeURIComponent(kq(query)),'_blank','noopener')};
@@ -375,7 +380,16 @@ if(SR){$('voice').hidden=false;let sr=null;$('voice').onclick=()=>{if(sr)return 
   sr.onresult=e=>{const r=e.results[e.results.length-1];$('q').value=r[0].transcript;if(r.isFinal)$('add').requestSubmit()};
   sr.onerror=e=>{if(e.error!=='no-speech'&&e.error!=='aborted')say('ใช้เสียงค้นหาไม่ได้ในเครื่องนี้ พิมพ์ชื่อเพลงแทนได้')};
   sr.onend=()=>{sr=null;$('voice').classList.remove('on');$('voice').textContent='พูดชื่อเพลง'};try{sr.start()}catch{sr.onend()}}}
-$('setk').onclick=()=>{$('key').value=st.key||'';$('kd').showModal()};const hk=()=>{if(location.hash==='#key'){if(!$('kd').open)$('setk').click();history.replaceState(null,'',location.pathname)}};window.addEventListener('hashchange',hk);hk();$('kclose').onclick=()=>$('kd').close();$('ksave').onclick=()=>{st.key=$('key').value.trim();save();$('kd').close();search(query,cat)};
+$('setk').onclick=()=>{$('key').value=st.key||'';$('kd').showModal()};const hk=()=>{if(location.hash==='#key'){if(!$('kd').open)$('setk').click();history.replaceState(null,'',location.pathname)}};window.addEventListener('hashchange',hk);hk();$('kclose').onclick=()=>$('kd').close();$('ksave').onclick=async()=>{const m=$('kmsg'),b=$('ksave'),raw=$('key').value.replace(/[\s"'\u200b\ufeff]/g,''),k=(raw.match(/AIza[\w-]{35}/)||[raw])[0],bad=t=>{m.hidden=false;m.textContent=t};m.hidden=true;
+  if(!k){st.key='';save();$('kd').close();search(query,cat);return}
+  if(/^https?:/i.test(k))return bad('ที่วางมาเป็นลิงก์เว็บ ไม่ใช่รหัส กดปุ่ม Copy key ในหน้ากูเกิล แล้ววางใหม่');
+  if(/^AIza/.test(k)&&k.length<39)return bad(`รหัสมาไม่ครบ ได้ ${k.length} ตัว จากทั้งหมด 39 ตัว ให้คัดลอกด้วยปุ่ม Copy key`);
+  if(/[^\x21-\x7e]/.test(k)||k.length<20)return bad('ที่วางมาไม่ใช่รหัส API key กดปุ่ม Copy key ในหน้ากูเกิล แล้ววางใหม่');
+  b.disabled=true;b.textContent='กำลังตรวจรหัส';
+  try{const r=await fetch('https://www.googleapis.com/youtube/v3/videos?part=id&id=ajzPkCIUohE&key='+encodeURIComponent(k)),j=await r.json();
+    if(!r.ok&&!/quota|rateLimit/i.test(JSON.stringify(j.error)))bad(why(j.error));else{st.key=k;save();$('kd').close();say('รหัสใช้ได้แล้ว เลือกแนวเพลงหรือค้นหาได้เลย');search(query,cat)}}
+  catch{bad('ต่ออินเทอร์เน็ตไม่ได้ ลองใหม่อีกครั้ง')}
+  b.disabled=false;b.textContent='บันทึกและลองค้นหา'};
 // ---------- เนื้อร้อง ----------
 let ed;const edit=s=>{ed=s;$('lt').value=s.lrc?s.lrc.map(l=>`[${String(Math.floor(l.t/60)).padStart(2,'0')}:${(l.t%60).toFixed(2).padStart(5,'0')}]${l.x}`).join('\n'):s.raw||'';$('led').showModal()};
 const keep=()=>{const v=$('lt').value.trim(),l=parseLrc(v);ed.lrc=l.length?l:null;ed.raw=l.length?'':v;save()};
