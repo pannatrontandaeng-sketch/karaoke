@@ -112,13 +112,13 @@ textarea{min-height:220px;resize:vertical}
 <div id="mt"><button class="go" id="mtb">เปิดไมค์และทดสอบเสียง</button><div><div id="mtt" role="status">แตะปุ่มนี้ครั้งเดียว แล้วกด "อนุญาต" เมื่อเครื่องถาม</div><div class="tr" id="mtl" hidden><i style="width:0"></i></div></div></div>
 <div id="msg" role="status" hidden></div>
 <div id="mix"><h2>ไมค์และเสียง</h2>
- <label for="via">ฟังเพลงผ่าน<select id="via"><option value="hp">หูฟัง</option><option value="sp">ลำโพง</option></select></label>
+ <label for="via">ฟังเพลงผ่าน<select id="via"><option value="sp">ลำโพง หรือทีวี</option><option value="hp">หูฟัง</option></select></label>
  <label class="ck" for="mon"><input type="checkbox" id="mon"> ได้ยินเสียงตัวเองจากไมค์</label>
  <label for="rate">ความเร็วเพลง<select id="rate"><option value=".75">ช้า 0.75 เท่า</option><option value="1" selected>ปกติ</option><option value="1.25">เร็ว 1.25 เท่า</option></select></label>
  <label for="vmic">ความดังไมค์<input type="range" id="vmic" min="0" max="2" step=".05"></label>
  <label for="echo">เอคโค่<input type="range" id="echo" min="0" max="1" step=".05"></label>
  <label for="vsong">ความดังเพลง<input type="range" id="vsong" min="0" max="100"></label>
- <p class="note" style="grid-column:1/-1">ถ้าร้องออกลำโพงแล้วไมค์หอน ให้ลดความดังไมค์ หรือย้ายไมค์ให้ห่างลำโพง หูฟังบลูทูธเสียงจะมาช้า ใช้แบบมีสายดีกว่า</p></div>
+ <p class="note" style="grid-column:1/-1">ร้องออกลำโพงให้ปิด "ได้ยินเสียงตัวเองจากไมค์" ไว้ เสียงจะไม่หอน และยังได้คะแนนตามปกติ ถ้าอยากฟังเสียงตัวเองพร้อมเอคโค่ ให้ใส่หูฟัง หูฟังบลูทูธเสียงจะมาช้า ใช้แบบมีสายดีกว่า</p></div>
 </section>
 <aside>
 <div id="tabs" role="tablist"><button role="tab" id="tb1" aria-selected="true" aria-controls="pick">เลือกเพลง</button><button role="tab" id="tb2" aria-selected="false" aria-controls="mine">เพลงของฉัน</button></div>
@@ -230,8 +230,9 @@ function parseLrc(s){const o=[];for(const l of s.split(/\r?\n/)){const T=[...l.m
 /*END*/
 {
 const $=i=>document.getElementById(i),SF=['โด','โด#','เร','เร#','มี','ฟา','ฟา#','ซอล','ซอล#','ลา','ลา#','ที'];
-let st={songs:[],who:'',via:'hp',mon:true,vmic:1,echo:.35,vsong:70};
+let st={songs:[],who:'',via:'sp',mon:false,vmic:1,echo:.35,vsong:70};
 try{st={...st,...JSON.parse(localStorage.getItem('karaoke-pn')||'{}')}}catch{}
+if(!st.safe){st.via='sp';st.mon=false;st.safe=1}
 const save=()=>{try{localStorage.setItem('karaoke-pn',JSON.stringify(st))}catch{}};
 let song=null,mode=null,on=false,pl=null,ready=false,fr=[],live=[],t0=0,acc=0,base=[0,0],tap=null,done=false,offX=0,offY=0,ctr=60,raf=0,tick=0,run=0;
 const say=t=>{$('msg').hidden=!t;$('msg').textContent=t||''};
@@ -263,6 +264,12 @@ let testing=false;async function micTest(){
     T.textContent=hi>.02?'ไมค์พร้อมใช้ เลือกเพลงแล้วร้องได้เลย':hi>.003?'ไมค์ใช้ได้แต่เสียงเบา ขยับไมค์ให้ใกล้ปากขึ้น':'เปิดไมค์แล้วแต่ไม่ได้ยินเสียง ตรวจว่าเสียบแน่นและไม่ได้ปิดเสียงไมค์';b.textContent='ทดสอบไมค์อีกครั้ง'}
   b.disabled=false;testing=false}
 const stopMic=()=>{stream?.getTracks().forEach(t=>t.stop());src?.disconnect();stream=src=null};
+// จับเสียงหอน: เสียงเดี่ยวโทนเดียว ดัง และค้างความถี่เดิม แล้วปิดเสียงไมค์ออกลำโพงทันที
+let hb=-9,ht=0,fq;function howl(n,r){
+  if(!st.mon||r<.05){ht=0;return}fq??=new Float32Array(an.frequencyBinCount);an.getFloatFrequencyData(fq);
+  let b=3;for(let i=3;i<fq.length;i++)if(fq[i]>fq[b])b=i;let o=-200;for(let i=3;i<fq.length;i++)if(Math.abs(i-b)>6)o=Math.max(o,fq[i]);
+  if(fq[b]-o<22||Math.abs(b-hb)>1){hb=b;ht=n;return}if(!ht)ht=n;
+  if(n-ht>900){ht=0;st.mon=$('mon').checked=false;mix();save();say('เสียงหอน จึงปิดเสียงไมค์ออกลำโพงให้แล้ว ร้องต่อได้เลย ยังได้คะแนนตามปกติ')}}
 function clap(k){if(!ac)return;const n=ac.sampleRate*3|0,b=ac.createBuffer(2,n,ac.sampleRate);
   for(let c=0;c<2;c++){const a=b.getChannelData(c);for(let i=0;i<k*7;i++){const s=Math.random()**1.5*n*.9|0,v=(.1+Math.random()*.2)*(1-s/n);for(let j=0;j<900&&s+j<n;j++)a[s+j]+=(Math.random()*2-1)*v*Math.exp(-j/170)}}
   const s=ac.createBufferSource(),f=ac.createBiquadFilter();f.type='bandpass';f.frequency.value=1500;f.Q.value=.6;s.buffer=b;s.connect(f);f.connect(out);s.start()}
@@ -418,7 +425,7 @@ function lyr(t){const L=mode==='yt'&&!tap&&song?.lrc;$('lyr').hidden=!L;if(!L){l
   const d=i<0?1:Math.min((L[i+1]?.t??L[i].t+5)-L[i].t,Math.max(2.5,L[i].x.length*.22));$('l1').style.setProperty('--p',i<0?'0%':clamp((t-L[i].t)/d*100,0,100)+'%')}
 function loop(n){requestAnimationFrame(loop);
   if(n-tick>30){tick=n;const t=mode?now():0;
-    if(mode&&on&&stream&&!tap&&(mode==='solo'||t>.1)){an.getFloatTimeDomainData(buf);const p=pitch(buf,ac.sampleRate);p.t=t;p.n=n;
+    if(mode&&on&&stream&&!tap&&(mode==='solo'||t>.1)){an.getFloatTimeDomainData(buf);const p=pitch(buf,ac.sampleRate);howl(n,p.r);p.t=t;p.n=n;
       fr.push({t,m:p.m,r:p.r});live.push(p);if(live.length>260)live.shift();if(p.m){offX=offX*.997+Math.cos(2*Math.PI*p.m);offY=offY*.997+Math.sin(2*Math.PI*p.m)}}
     draw(n);lyr(t);if(mode==='solo')$('clock').textContent=fmt(t)}}
 requestAnimationFrame(loop);
